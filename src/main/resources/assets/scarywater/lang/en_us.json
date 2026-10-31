@@ -11,5 +11,18 @@
   "scarywater.configuration.bobbingDrain": "Water Bobbing Stamina Drain",
   "scarywater.configuration.swimmingDrain": "Water Swimming Stamina Drain",
   "scarywater.configuration.swimmingStaminaRegeneration": "Water Swimming Stamina Regeneration",
-  "scarywater.configuration.staminaColor": "Color of Swimming Stamina Bar"
+  "scarywater.configuration.staminaColor": "Color of Swimming Stamina Bar",
+
+  "scarywater.configuration.section.scarywater.client.toml": "Scary Water Visual Configs",
+  "scarywater.configuration.section.scarywater.client.toml.title": "Scary Water Visual Configs",
+
+  "scarywater.configuration.waterFogEnabled": "Enable Realistic Underwater Fog",
+  "scarywater.configuration.applyWithShaderPacks": "Apply Water Effects With Shader Packs",
+  "scarywater.configuration.surfaceOpacityEnabled": "Enable Deep Water Surface Opacity",
+  "scarywater.configuration.surfaceOpacityStartDepth": "Surface Opacity Start Depth",
+  "scarywater.configuration.surfaceOpaqueDepth": "Surface Fully Opaque Depth",
+  "scarywater.configuration.surfaceExtraLayers": "Max Extra Surface Layers",
+  "scarywater.configuration.waterVisibility": "Underwater Visibility (blocks)",
+  "scarywater.configuration.conduitVisibilityMultiplier": "Conduit Power Visibility Multiplier",
+  "scarywater.configuration.depthDarkening": "Fog Darkening With Depth"
 }

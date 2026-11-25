@@ -3,12 +3,12 @@
   "package": "net.modzyyy.scarywater.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "GuiMixin",
-    "LivingEntityMixin",
-    "LocalPlayerMixin"
+    "LivingEntityMixin"
   ],
   "client": [
-    "LocalPlayerMixin"
+    "GuiMixin",
+    "LocalPlayerMixin",
+    "GameRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

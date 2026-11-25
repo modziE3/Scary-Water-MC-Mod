@@ -40,6 +40,11 @@ public class ScaryWater {
                 Config.SPEC
         );
 
+        modContainer.registerConfig(
+                ModConfig.Type.CLIENT,
+                ClientConfig.SPEC
+        );
+
         modContainer.registerExtensionPoint(
                 IConfigScreenFactory.class,
                 ConfigurationScreen::new

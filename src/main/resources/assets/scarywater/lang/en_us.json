@@ -11,5 +11,22 @@
   "scarywater.configuration.bobbingDrain": "Water Bobbing Stamina Drain",
   "scarywater.configuration.swimmingDrain": "Water Swimming Stamina Drain",
   "scarywater.configuration.swimmingStaminaRegeneration": "Water Swimming Stamina Regeneration",
-  "scarywater.configuration.staminaColor": "Color of Swimming Stamina Bar"
+  "scarywater.configuration.staminaColor": "Color of Swimming Stamina Bar",
+
+  "scarywater.configuration.section.scarywater.client.toml": "Scary Water Visual Configs",
+  "scarywater.configuration.section.scarywater.client.toml.title": "Scary Water Visual Configs",
+
+  "scarywater.configuration.waterFogEnabled": "Enable Realistic Underwater Fog",
+  "scarywater.configuration.applyWithShaderPacks": "Apply Fog With Shader Packs",
+  "scarywater.configuration.waterVisibility": "Underwater Visibility (blocks)",
+  "scarywater.configuration.conduitVisibilityMultiplier": "Conduit Power Visibility Multiplier",
+  "scarywater.configuration.depthDarkening": "Fog Darkening With Depth",
+
+  "scarywater.configuration.surfaceFogEnabled": "Enable Murky Water (From Above)",
+  "scarywater.configuration.surfaceFogDensity": "Water Density (Murkiness)",
+  "scarywater.configuration.shallowWaterColor": "Shallow Water Colour",
+  "scarywater.configuration.deepWaterColor": "Deep Water Colour",
+  "scarywater.configuration.shallowTint": "Shallow Water Tint Strength",
+  "scarywater.configuration.waterTextureOpacity": "Water Texture Opacity",
+  "scarywater.configuration.waterTextureSaturation": "Water Texture Saturation"
 }

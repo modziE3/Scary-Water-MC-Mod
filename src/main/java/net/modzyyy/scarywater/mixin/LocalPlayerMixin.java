@@ -14,10 +14,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LocalPlayer.class)
 public class LocalPlayerMixin {
-
     private boolean scarywater$isExhausted(LocalPlayer player) {
-
         return Config.STAMINA_ENABLED.getAsBoolean()
+                && !ClientStaminaManager.isSuspended()
                 && !player.hasEffect(MobEffects.CONDUIT_POWER)
                 && ClientStaminaManager.getStamina() <= 0.0;
     }
@@ -33,7 +32,6 @@ public class LocalPlayerMixin {
     private void scarywater$blockJumpWhenExhausted(
             CallbackInfo ci
     ) {
-
         LocalPlayer player =
                 (LocalPlayer) (Object) this;
 
@@ -66,7 +64,6 @@ public class LocalPlayerMixin {
     private boolean scarywater$blockSprintWhenExhausted(
             KeyMapping keyMapping
     ) {
-
         LocalPlayer player =
                 (LocalPlayer) (Object) this;
 
@@ -77,7 +74,6 @@ public class LocalPlayerMixin {
         if (keyMapping == Minecraft.getInstance().options.keySprint
                 && player.isInWater()
                 && scarywater$isExhausted(player)) {
-
             return false;
         }
 

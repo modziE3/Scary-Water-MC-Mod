@@ -1,144 +1,224 @@
 package net.modzyyy.scarywater;
 
 import com.mojang.logging.LogUtils;
-import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.slf4j.Logger;
+
+import java.util.Map;
+import java.util.WeakHashMap;
 
 @Mod(ScaryWater.MODID)
 public class ScaryWater {
-
     public static final String MODID = "scarywater";
 
     public static final Logger LOGGER = LogUtils.getLogger();
+
+    private static final String NETWORK_VERSION = "2";
+    private static final int GEAR_CHECK_TICKS = 10;
+    private static final int RESEND_TICKS = 40;
+
+    private static final Map<Player, PlayerState> STATES = new WeakHashMap<>();
 
     public ScaryWater(
             IEventBus modEventBus,
             ModContainer modContainer
     ) {
-
         NeoForge.EVENT_BUS.register(this);
 
         modEventBus.addListener(this::registerPayloads);
+        modEventBus.addListener(this::onConfigReloaded);
+        ModAttributes.register(modEventBus);
 
         modContainer.registerConfig(
                 ModConfig.Type.COMMON,
                 Config.SPEC
         );
 
-        modContainer.registerExtensionPoint(
-                IConfigScreenFactory.class,
-                ConfigurationScreen::new
+        modContainer.registerConfig(
+                ModConfig.Type.CLIENT,
+                ClientConfig.SPEC
         );
+    }
+
+    private static final class PlayerState {
+        int gearCheckIn = 0;
+        boolean divingHelmet;
+        boolean noStaminaGear;
+        boolean easierSwimming;
+        boolean easierTreading;
+
+        double sentStamina = -1.0;
+        double sentMax = -1.0;
+        boolean sentSuspended;
+        int sendIn = 0;
     }
 
     @SubscribeEvent
     public void onPlayerTick(PlayerTickEvent.Post event) {
-
         Player player = event.getEntity();
 
         if (player.level().isClientSide()) {
             return;
         }
 
-        if (!Config.STAMINA_ENABLED.getAsBoolean()) {
-            return;
-        }
+        StaminaManager.syncBaseMaxStamina(player);
+        PlayerState state = STATES.computeIfAbsent(player, p -> new PlayerState());
+        boolean suspended = false;
 
-        if (player.hasEffect(MobEffects.CONDUIT_POWER)) {
-            return;
-        }
-
-        if (!player.isInWater()) {
-
-            double regenPerTick =
-                    Config.STAMINA_REGEN.get() / 20.0;
-
-            StaminaManager.regenerate(
-                    player,
-                    regenPerTick
-            );
-
-        } else {
-
-            boolean moving =
-                    player.getPersistentData()
-                            .getBoolean("ScaryWaterMoving");
-
-            if (moving) {
-
-                if (player.isSwimming()) {
-
-                    double drainPerTick =
-                            Config.SWIMMING_DRAIN.get() / 20.0;
-
-                    StaminaManager.drain(
-                            player,
-                            drainPerTick
-                    );
-
-                } else {
-
-                    double drainPerTick =
-                            Config.BOBBING_DRAIN.get() / 20.0;
-
-                    StaminaManager.drain(
-                            player,
-                            drainPerTick
-                    );
-                }
-            }
+        if (Config.STAMINA_ENABLED.getAsBoolean()) {
+            suspended = updateStamina(player, state);
         }
 
         if (player instanceof ServerPlayer serverPlayer) {
-
-            PacketDistributor.sendToPlayer(
-                    serverPlayer,
-                    new StaminaPayload(
-                            StaminaManager.getStamina(player)
-                    )
-            );
+            sendStamina(serverPlayer, state, suspended);
         }
     }
-    @SubscribeEvent
-    public void onExhaustedPlayerTick(PlayerTickEvent.Post event) {
 
-        Player player = event.getEntity();
-
-        if (!Config.STAMINA_ENABLED.getAsBoolean()) {
-            return;
+    private static boolean updateStamina(Player player, PlayerState state) {
+        if (--state.gearCheckIn <= 0) {
+            state.gearCheckIn = GEAR_CHECK_TICKS;
+            state.divingHelmet = Config.DIVING_GEAR_NO_STAMINA.getAsBoolean() && StaminaGear.hasWorkingDivingHelmet(player);
+            state.noStaminaGear = StaminaGear.isWearing(player, StaminaGear.NO_SWIM_STAMINA);
+            state.easierSwimming = StaminaGear.isWearing(player, StaminaGear.EASIER_SWIMMING);
+            state.easierTreading = StaminaGear.isWearing(player, StaminaGear.EASIER_TREADING);
         }
+
+        double regenMultiplier = player.getAttributeValue(ModAttributes.SWIM_STAMINA_REGEN);
 
         if (!player.isInWater()) {
+            StaminaManager.regenerate(player, Config.STAMINA_REGEN.get() / 20.0 * regenMultiplier);
+            return false;
+        }
+
+        boolean headUnder = player.isEyeInFluid(FluidTags.WATER);
+        boolean suspended = player.hasEffect(MobEffects.CONDUIT_POWER)
+                || player.isCreative()
+                || player.isSpectator()
+                || state.noStaminaGear
+                || (state.divingHelmet && headUnder);
+
+        if (suspended) {
+            StaminaManager.regenerate(player, Config.STAMINA_REGEN.get() / 20.0 * regenMultiplier);
+            return true;
+        }
+
+        if (player.hasEffect(MobEffects.DOLPHINS_GRACE)) {
+            StaminaManager.regenerate(player, Config.DOLPHINS_GRACE_REGEN.get() / 20.0 * regenMultiplier);
+            return false;
+        }
+
+        if (player.onGround()) {
+            StaminaManager.regenerate(player, Config.GROUND_REGEN.get() / 20.0 * regenMultiplier);
+            return false;
+        }
+
+        boolean moving = player.getPersistentData().getBoolean("ScaryWaterMoving");
+
+        if (!moving) {
+            if (hasAquaAffinity(player)) {
+                StaminaManager.regenerate(player, Config.AQUA_AFFINITY_REGEN.get() / 20.0 * regenMultiplier);
+            }
+
+            return false;
+        }
+
+        double drain;
+
+        if (player.isSwimming()) {
+            drain = Config.SWIMMING_DRAIN.get();
+
+            if (state.easierSwimming) {
+                drain *= Config.EASIER_SWIMMING_MULTIPLIER.get();
+            }
+        } else {
+            drain = Config.BOBBING_DRAIN.get();
+
+            if (state.easierTreading) {
+                drain *= Config.EASIER_TREADING_MULTIPLIER.get();
+            }
+        }
+
+        double oxygenBonus = Math.max(player.getAttributeValue(Attributes.OXYGEN_BONUS), 0.0);
+        drain /= 1.0 + Config.RESPIRATION_DRAIN_REDUCTION.get() * oxygenBonus;
+        drain *= player.getAttributeValue(ModAttributes.SWIM_STAMINA_DRAIN);
+
+        StaminaManager.drain(player, drain / 20.0);
+        return false;
+    }
+
+    private static boolean hasAquaAffinity(Player player) {
+        if (Config.AQUA_AFFINITY_REGEN.get() <= 0.0) {
+            return false;
+        }
+
+        Holder<Enchantment> aquaAffinity = player.registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.AQUA_AFFINITY);
+        return EnchantmentHelper.getEnchantmentLevel(aquaAffinity, player) > 0;
+    }
+
+    private static void sendStamina(ServerPlayer player, PlayerState state, boolean suspended) {
+        double stamina = StaminaManager.getStamina(player);
+        double max = StaminaManager.getMaxStamina(player);
+        boolean changed = Math.abs(stamina - state.sentStamina) > 0.01
+                || max != state.sentMax
+                || suspended != state.sentSuspended;
+
+        if (!changed && --state.sendIn > 0) {
             return;
         }
 
-        if (player.hasEffect(MobEffects.CONDUIT_POWER)) {
+        state.sentStamina = stamina;
+        state.sentMax = max;
+        state.sentSuspended = suspended;
+        state.sendIn = RESEND_TICKS;
+        PacketDistributor.sendToPlayer(player, new StaminaPayload(stamina, max, suspended));
+    }
+
+    @SubscribeEvent
+    public void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            PacketDistributor.sendToPlayer(player, ServerSettingsPayload.fromConfig());
+        }
+    }
+
+    private void onConfigReloaded(ModConfigEvent.Reloading event) {
+        if (event.getConfig().getSpec() != Config.SPEC) {
             return;
         }
 
-        if (StaminaManager.getStamina(player) > 0.1) {
-            return;
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+
+        if (server != null) {
+            server.execute(() -> PacketDistributor.sendToAllPlayers(ServerSettingsPayload.fromConfig()));
         }
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
-
-        var registrar = event.registrar("1");
+        var registrar = event.registrar(NETWORK_VERSION);
 
         registrar.playToServer(
                 PlayerInputPayload.TYPE,
@@ -151,6 +231,12 @@ public class ScaryWater {
                 StaminaPayload.STREAM_CODEC,
                 ScaryWater::handleStamina
         );
+
+        registrar.playToClient(
+                ServerSettingsPayload.TYPE,
+                ServerSettingsPayload.STREAM_CODEC,
+                ScaryWater::handleServerSettings
+        );
     }
 
     private static void handlePlayerInput(
@@ -158,7 +244,6 @@ public class ScaryWater {
             IPayloadContext context
     ) {
         context.enqueueWork(() -> {
-
             if (context.player() instanceof Player player) {
                 player.getPersistentData().putBoolean(
                         "ScaryWaterMoving",
@@ -170,7 +255,6 @@ public class ScaryWater {
                         payload.jumping()
                 );
             }
-
         });
     }
 
@@ -178,8 +262,13 @@ public class ScaryWater {
             StaminaPayload payload,
             IPayloadContext context
     ) {
-        context.enqueueWork(() -> {
-            ClientStaminaManager.setStamina(payload.stamina());
-        });
+        context.enqueueWork(() -> ClientStaminaManager.receive(payload));
+    }
+
+    private static void handleServerSettings(
+            ServerSettingsPayload payload,
+            IPayloadContext context
+    ) {
+        context.enqueueWork(() -> ServerSettings.receive(payload));
     }
 }

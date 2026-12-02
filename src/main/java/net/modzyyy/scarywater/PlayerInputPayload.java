@@ -10,7 +10,6 @@ public record PlayerInputPayload(
         boolean moving,
         boolean jumping
 ) implements CustomPacketPayload {
-
     public static final Type<PlayerInputPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(
                     ScaryWater.MODID,

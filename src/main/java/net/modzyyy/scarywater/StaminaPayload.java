@@ -6,8 +6,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-public record StaminaPayload(double stamina) implements CustomPacketPayload {
-
+public record StaminaPayload(double stamina, double maxStamina, boolean suspended) implements CustomPacketPayload {
     public static final Type<StaminaPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(
                     ScaryWater.MODID,
@@ -18,6 +17,10 @@ public record StaminaPayload(double stamina) implements CustomPacketPayload {
             StreamCodec.composite(
                     ByteBufCodecs.DOUBLE,
                     StaminaPayload::stamina,
+                    ByteBufCodecs.DOUBLE,
+                    StaminaPayload::maxStamina,
+                    ByteBufCodecs.BOOL,
+                    StaminaPayload::suspended,
                     StaminaPayload::new
             );
 

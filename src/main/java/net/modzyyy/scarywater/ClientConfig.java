@@ -97,6 +97,61 @@ public class ClientConfig {
                     )
                     .defineInRange("waterTextureSaturation", 0.2, 0.0, 1.0);
 
+    public static final ModConfigSpec.BooleanValue FIX_SURFACE_CLIPPING =
+            BUILDER
+                    .comment(
+                            "Fixes the vanilla bug where, with your eye right at the water surface, the surface is",
+                            "clipped away and you can see through the water. Keeps the camera a hair above or below it."
+                    )
+                    .define("fixWaterSurfaceClipping", true);
+
+    public static final ModConfigSpec.BooleanValue SHORE_FOAM_ENABLED =
+            BUILDER
+                    .comment("Whether pixel-art foam rolls in towards shores, seen from above the water.")
+                    .define("shoreFoamEnabled", true);
+
+    public static final ModConfigSpec.DoubleValue SHORE_FOAM_OPACITY =
+            BUILDER
+                    .comment("How opaque the shore foam is. 0 = invisible, 1 = solid white.")
+                    .defineInRange("shoreFoamOpacity", 0.85, 0.0, 1.0);
+
+    public static final ModConfigSpec.DoubleValue SHORE_FOAM_REACH =
+            BUILDER
+                    .comment(
+                            "How far from the shore, in blocks, waves start foaming on their way in."
+                    )
+                    .defineInRange("shoreFoamReach", 7.0, 1.0, 15.0);
+
+    public static final ModConfigSpec.DoubleValue OFFSHORE_FOAM_AMOUNT =
+            BUILDER
+                    .comment(
+                            "How much drifting foam covers open water away from the shore.",
+                            "0 = none, 1 = a lot."
+                    )
+                    .defineInRange("offshoreFoamAmount", 0.4, 0.0, 1.0);
+
+    public static final ModConfigSpec.DoubleValue WAVE_INTERVAL =
+            BUILDER
+                    .comment("Seconds between waves reaching the shore.")
+                    .defineInRange("waveInterval", 6.0, 1.0, 30.0);
+
+    public static final ModConfigSpec.BooleanValue DH_OPAQUE_WATER =
+            BUILDER
+                    .comment(
+                            "If true (default), Distant Horizons' Transparency option is switched to Disabled while murky water is on.",
+                            "DH's transparency pass can hide nearby water on Fast/Fancy graphics, and opaque far water",
+                            "matches the murky near water. The override is not saved to DH's own config file."
+                    )
+                    .define("distantHorizonsOpaqueWater", true);
+
+    public static final ModConfigSpec.BooleanValue DEBUG_WATER_FOG =
+            BUILDER
+                    .comment(
+                            "Debug view for murky water. Water drawn by Scary Water shows magenta, or red where the",
+                            "measured water depth is zero. Also logs which renderer drew the water and any copy errors."
+                    )
+                    .define("debugWaterFog", false);
+
     public static final int DEFAULT_SHALLOW_WATER_COLOR = 0x5AD2F0;
     public static final int DEFAULT_DEEP_WATER_COLOR = 0x0E3A2C;
 

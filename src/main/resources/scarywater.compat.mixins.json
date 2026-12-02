@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "package": "net.modzyyy.scarywater.compat",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "sodium.SodiumShaderLoaderMixin",
+    "sodium.SodiumChunkRendererMixin",
+    "distanthorizons.DhWaterColourMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

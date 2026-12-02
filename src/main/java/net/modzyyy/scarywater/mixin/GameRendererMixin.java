@@ -24,6 +24,7 @@ public abstract class GameRendererMixin {
         ShaderInstance shader = WaterFogShader.get();
 
         if (shader != null) {
+            WaterFogRenderer.markDrawnWithVanillaShader();
             cir.setReturnValue(shader);
         }
     }

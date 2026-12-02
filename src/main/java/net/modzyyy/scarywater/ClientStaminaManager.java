@@ -1,23 +1,40 @@
 package net.modzyyy.scarywater;
 
 public class ClientStaminaManager {
-
-    private static double stamina = Config.MAX_STAMINA.get();
+    private static double stamina = 100.0;
+    private static double maxStamina = 100.0;
+    private static boolean suspended = false;
+    private static boolean received = false;
 
     public static double getStamina() {
-        return stamina;
+        return received ? stamina : getMaxStamina();
     }
 
-    public static void setStamina(double value) {
-        double maxStamina = Config.MAX_STAMINA.get();
+    public static double getMaxStamina() {
+        if (received) {
+            return maxStamina;
+        }
 
-        stamina = Math.max(
-                0.0,
-                Math.min(value, maxStamina)
-        );
+        return Config.SPEC.isLoaded() ? Config.MAX_STAMINA.get() : 100.0;
+    }
+
+    public static boolean isSuspended() {
+        return suspended;
+    }
+
+    static void receive(StaminaPayload payload) {
+        maxStamina = Math.max(payload.maxStamina(), 1.0);
+        stamina = Math.max(0.0, Math.min(payload.stamina(), maxStamina));
+        suspended = payload.suspended();
+        received = true;
+    }
+
+    static void forget() {
+        received = false;
+        suspended = false;
     }
 
     public static boolean hasStamina() {
-        return stamina > 0.0;
+        return getStamina() > 0.0;
     }
 }

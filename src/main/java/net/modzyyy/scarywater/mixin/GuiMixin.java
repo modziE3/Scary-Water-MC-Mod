@@ -6,28 +6,24 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
+import net.modzyyy.scarywater.ClientConfig;
 import net.modzyyy.scarywater.ClientStaminaManager;
 import net.modzyyy.scarywater.Config;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Gui.class)
 public class GuiMixin {
+    @Unique
+    private static final ResourceLocation SCARYWATER$BAR_BACKGROUND =
+            ResourceLocation.withDefaultNamespace("hud/experience_bar_background");
 
-    private static final ResourceLocation EXPERIENCE_BAR_BACKGROUND_SPRITE =
-            ResourceLocation.withDefaultNamespace(
-                    "hud/experience_bar_background"
-            );
-
-    private static final ResourceLocation EXPERIENCE_BAR_PROGRESS_SPRITE =
-            ResourceLocation.withDefaultNamespace(
-                    "hud/experience_bar_progress"
-            );
-
+    @Unique
+    private static final int SCARYWATER$DEFAULT_COLOUR = 0x03C0FF;
 
     @Inject(
             method = "renderExperienceLevel",
@@ -39,26 +35,9 @@ public class GuiMixin {
             DeltaTracker deltaTracker,
             CallbackInfo ci
     ) {
-        Minecraft minecraft = Minecraft.getInstance();
-        Player player = minecraft.player;
-
-        if (player == null) return;
-        if (!Config.STAMINA_ENABLED.getAsBoolean()) return;
-        if (player.isCreative()) return;
-        if (player.hasEffect(MobEffects.CONDUIT_POWER)) return;
-
-        double stamina = ClientStaminaManager.getStamina();
-        double maxStamina = Config.MAX_STAMINA.get();
-
-        boolean showStamina =
-                player.isInWater()
-                        || stamina < maxStamina;
-
-        if (!showStamina) {
-            return;
+        if (scarywater$showStamina()) {
+            ci.cancel();
         }
-
-        ci.cancel();
     }
 
     @Inject(
@@ -71,133 +50,68 @@ public class GuiMixin {
             int x,
             CallbackInfo ci
     ) {
-        Minecraft minecraft = Minecraft.getInstance();
-        Player player = minecraft.player;
-
-        if (player == null) {
-            return;
-        }
-
-        if (!Config.STAMINA_ENABLED.getAsBoolean()) {
-            return;
-        }
-
-        if (player.isCreative()) {
-            return;
-        }
-
-        if (player.hasEffect(MobEffects.CONDUIT_POWER)) {
-            return;
-        }
-
-        double stamina = ClientStaminaManager.getStamina();
-        double maxStamina = Config.MAX_STAMINA.get();
-
-        boolean showStamina =
-                player.isInWater()
-                        || stamina < maxStamina;
-
-        if (!showStamina) {
+        if (!scarywater$showStamina()) {
             return;
         }
 
         int y = guiGraphics.guiHeight() - 32 + 3;
-
-        renderStaminaBar(
-                guiGraphics,
-                x,
-                y,
-                stamina,
-                maxStamina
-        );
-
+        scarywater$drawBar(guiGraphics, x, y, ClientStaminaManager.getStamina(), ClientStaminaManager.getMaxStamina());
         ci.cancel();
     }
 
-    private void renderStaminaBar(
-            GuiGraphics guiGraphics,
-            int x,
-            int y,
-            double stamina,
-            double maxStamina
-    ) {
-        int filledWidth = (int)(
-                (stamina / maxStamina) * 183.0F
-        );
+    @Unique
+    private static boolean scarywater$showStamina() {
+        Player player = Minecraft.getInstance().player;
 
-        filledWidth = Math.max(
-                0,
-                Math.min(
-                        filledWidth,
-                        182
-                )
-        );
+        if (player == null || player.isCreative() || player.isSpectator()) {
+            return false;
+        }
+
+        if (!Config.STAMINA_ENABLED.getAsBoolean() || ClientStaminaManager.isSuspended()) {
+            return false;
+        }
+
+        return player.isInWater() || ClientStaminaManager.getStamina() < ClientStaminaManager.getMaxStamina();
+    }
+
+    @Unique
+    private static void scarywater$drawBar(GuiGraphics graphics, int x, int y, double stamina, double maxStamina) {
+        int filled = (int) Math.round(stamina / Math.max(maxStamina, 1.0) * 182.0);
+        filled = Math.max(0, Math.min(filled, 182));
 
         RenderSystem.enableBlend();
+        graphics.blitSprite(SCARYWATER$BAR_BACKGROUND, x, y, 182, 5);
 
-        guiGraphics.blitSprite(
-                EXPERIENCE_BAR_BACKGROUND_SPRITE,
-                x,
-                y,
-                182,
-                5
-        );
+        if (filled > 0) {
+            int colour = ClientConfig.parseHexColor(Config.STAMINA_COLOR.get(), SCARYWATER$DEFAULT_COLOUR);
+            int rim = 0xFF000000 | scarywater$shade(colour, 0.55F);
+            int body = 0xFF000000 | colour;
+            int highlight = 0xFF000000 | scarywater$tint(colour, 0.35F);
 
-        if (filledWidth > 0) {
-
-            int color = parseStaminaColor();
-
-            float red =
-                    ((color >> 16) & 0xFF) / 255.0F;
-
-            float green =
-                    ((color >> 8) & 0xFF) / 255.0F;
-
-            float blue =
-                    (color & 0xFF) / 255.0F;
-
-            guiGraphics.setColor(
-                    red,
-                    green,
-                    blue,
-                    1.0F
-            );
-
-            guiGraphics.blitSprite(
-                    EXPERIENCE_BAR_PROGRESS_SPRITE,
-                    182,
-                    5,
-                    0,
-                    0,
-                    x,
-                    y,
-                    filledWidth,
-                    5
-            );
-
-            guiGraphics.setColor(
-                    1.0F,
-                    1.0F,
-                    1.0F,
-                    1.0F
-            );
+            graphics.fill(x, y, x + filled, y + 5, rim);
+            graphics.fill(x + 1, y + 1, x + filled - 1, y + 2, highlight);
+            graphics.fill(x + 1, y + 2, x + filled - 1, y + 4, body);
         }
 
         RenderSystem.disableBlend();
     }
 
-    private int parseStaminaColor() {
-        String value = Config.STAMINA_COLOR.get();
+    @Unique
+    private static int scarywater$shade(int rgb, float keep) {
+        int r = (int) (((rgb >> 16) & 0xFF) * keep);
+        int g = (int) (((rgb >> 8) & 0xFF) * keep);
+        int b = (int) ((rgb & 0xFF) * keep);
+        return (r << 16) | (g << 8) | b;
+    }
 
-        try {
-            if (value.startsWith("#")) {
-                value = value.substring(1);
-            }
-
-            return Integer.parseInt(value, 16);
-
-        } catch (Exception ignored) {
-            return 0x55FF55;
-        }
+    @Unique
+    private static int scarywater$tint(int rgb, float amount) {
+        int r = (rgb >> 16) & 0xFF;
+        int g = (rgb >> 8) & 0xFF;
+        int b = rgb & 0xFF;
+        r += (int) ((255 - r) * amount);
+        g += (int) ((255 - g) * amount);
+        b += (int) ((255 - b) * amount);
+        return (r << 16) | (g << 8) | b;
     }
 }

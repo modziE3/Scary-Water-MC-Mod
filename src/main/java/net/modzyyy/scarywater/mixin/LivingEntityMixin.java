@@ -17,7 +17,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ILivingEntityExtension.class)
 public interface LivingEntityMixin {
-
     @Inject(
             method = "jumpInFluid",
             at = @At("HEAD"),
@@ -64,7 +63,6 @@ public interface LivingEntityMixin {
     }
 
     private static double scarywater$getWaterSurface(Player player) {
-
         AABB box = player.getBoundingBox();
 
         int minX = (int) Math.floor(box.minX);
@@ -84,14 +82,12 @@ public interface LivingEntityMixin {
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
                 for (int y = minY; y <= maxY; y++) {
-
                     pos.set(x, y, z);
 
                     FluidState fluid =
                             player.level().getFluidState(pos);
 
                     if (fluid.is(FluidTags.WATER)) {
-
                         double surface =
                                 y + fluid.getHeight(
                                         player.level(),

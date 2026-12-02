@@ -22,6 +22,7 @@ out vec4 tintColor;
 out vec4 lightColor;
 out vec3 viewPosition;
 out vec2 texCoord0;
+out vec3 swRelPos;
 
 void main() {
     vec3 pos = Position + ChunkOffset;
@@ -34,4 +35,5 @@ void main() {
     vertexColor = Color * lightColor;
     viewPosition = viewPos.xyz;
     texCoord0 = UV0;
+    swRelPos = pos;
 }

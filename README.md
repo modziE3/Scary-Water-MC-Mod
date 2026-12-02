@@ -4,6 +4,7 @@
 
 Scary Water!
 =======
+<img width="1003" height="280" alt="minecraft_title" src="https://github.com/user-attachments/assets/bc466357-d7d5-4ff0-b36c-e394c5548a2c" />
 
 This mod makes Minecraft scarier with more realistic water and swimming mechanics! Built for NeoForge 1.21.1.
 
@@ -38,11 +39,13 @@ Water is no longer crystal clear! The deeper it gets, the darker it fades, so yo
 Shallow water stays bright and see-through, and the fog underwater gets darker at night and the deeper you go.
 
 The water colours can be changed in the config, and there's a colour picker so you don't have to type in hex codes.
+<img width="1920" height="1080" alt="2026-12-03_00 00 28" src="https://github.com/user-attachments/assets/d43b77e7-2d9c-4f52-9823-c93e0d0f5ed9" />
 
 ## Waves and foam
 
 Waves roll in to the shore and leave foam behind on the sand, foam drifts around on open water, and the sides
 of water get foam along their edges. It's all pixel art, so it fits in with vanilla.
+<img width="1920" height="1080" alt="2026-12-03_00 03 17" src="https://github.com/user-attachments/assets/d68a9b48-2c41-45dc-865e-e7b79b46164c" />
 
 ## Slower boats
 

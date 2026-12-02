@@ -1,7 +1,8 @@
-<img width="160" height="160" alt="scary-water" src="https://github.com/user-attachments/assets/8d99cb1c-8840-41e5-bebd-0e9f1aa48a43" />
+<img width="160" height="160" alt="scary_water-32x" src="https://github.com/user-attachments/assets/254f0581-39d6-4dd1-96a8-c7efe8a71d65" />
 
 Scary Water!
 =======
+
 
 This mod makes Minecraft scarier with more realistic swimming mechanics. 
 For example there is "low treading". This makes it so the when you bob 

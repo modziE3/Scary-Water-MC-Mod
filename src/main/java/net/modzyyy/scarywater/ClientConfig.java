@@ -3,6 +3,12 @@ package net.modzyyy.scarywater;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class ClientConfig {
+    public enum WaterThicknessMode {
+        OFF,
+        SIDES_ONLY,
+        FULL
+    }
+
     private static final ModConfigSpec.Builder BUILDER =
             new ModConfigSpec.Builder();
 
@@ -48,6 +54,16 @@ public class ClientConfig {
                             "Deep water hides the seabed, and the sky can no longer be seen through the ocean at the horizon."
                     )
                     .define("surfaceFogEnabled", true);
+
+    public static final ModConfigSpec.EnumValue<WaterThicknessMode> WATER_THICKNESS_MODE =
+            BUILDER
+                    .comment(
+                            "Controls the 3D water thickness raymarcher used for waterfalls and floating water.",
+                            "OFF = disabled (best GPU performance; uses scene depth only).",
+                            "SIDES_ONLY = only on vertical water faces (waterfalls/walls).",
+                            "FULL = all water faces (original behaviour, heaviest on GPU)."
+                    )
+                    .defineEnum("waterThicknessMode", WaterThicknessMode.OFF);
 
     public static final ModConfigSpec.DoubleValue SURFACE_FOG_DENSITY =
             BUILDER
@@ -134,6 +150,14 @@ public class ClientConfig {
             BUILDER
                     .comment("Seconds between waves reaching the shore.")
                     .defineInRange("waveInterval", 6.0, 1.0, 30.0);
+
+    public static final ModConfigSpec.IntValue WAVE_ANIMATION_FPS =
+            BUILDER
+                    .comment(
+                            "Maximum animation frames per second for waves and foam.",
+                            "0 = uncapped (smooth every frame)."
+                    )
+                    .defineInRange("waveAnimationFps", 0, 0, 120);
 
     public static final ModConfigSpec.BooleanValue DH_OPAQUE_WATER =
             BUILDER

@@ -10,6 +10,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import net.modzyyy.scarywater.ClientConfig;
 import net.modzyyy.scarywater.ScaryWater;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.BufferUtils;
@@ -48,6 +49,7 @@ public final class ShoreDistanceField {
 
     private static int texture = -1;
     private static boolean hasData = false;
+    private static boolean hasShownData = false;
     private static int originX;
     private static int originZ;
 
@@ -79,6 +81,7 @@ public final class ShoreDistanceField {
         if (level != lastLevel) {
             lastLevel = level;
             hasData = false;
+            hasShownData = false;
             building = false;
         }
 
@@ -111,8 +114,23 @@ public final class ShoreDistanceField {
         int endRow = Math.min(SIZE, buildRow + ROWS_PER_FRAME);
 
         for (int row = buildRow; row < endRow; row++) {
+            int z = buildOriginZ + row;
+            int chunkZ = z >> 4;
+            int lastChunkX = 0;
+            LevelChunk cachedChunk = null;
+
             for (int column = 0; column < SIZE; column++) {
-                surfaceLevel[row * SIZE + column] = waterSurface(level, buildOriginX + column, buildOriginZ + row);
+                int x = buildOriginX + column;
+                int chunkX = x >> 4;
+
+                if (column == 0 || chunkX != lastChunkX) {
+                    lastChunkX = chunkX;
+                    cachedChunk = level.hasChunk(chunkX, chunkZ) ? level.getChunk(chunkX, chunkZ) : null;
+                }
+
+                surfaceLevel[row * SIZE + column] = cachedChunk == null
+                        ? UNKNOWN
+                        : waterSurface(level, cachedChunk, chunkX, chunkZ, x, z);
             }
         }
 
@@ -121,12 +139,19 @@ public final class ShoreDistanceField {
         if (buildRow == SIZE) {
             computeDistances();
 
-            if (hasData) {
-                logChanges(cameraX, cameraZ);
+            if (ClientConfig.SPEC.isLoaded()
+                    && ClientConfig.DEBUG_WATER_FOG.getAsBoolean()
+                    && changeLogs < MAX_CHANGE_LOGS) {
+                if (hasShownData) {
+                    logChanges(cameraX, cameraZ);
+                } else {
+                    hasShownData = true;
+                }
+
+                System.arraycopy(surfaceLevel, 0, shownLevel, 0, surfaceLevel.length);
+                System.arraycopy(distance, 0, shownDistance, 0, distance.length);
             }
 
-            System.arraycopy(surfaceLevel, 0, shownLevel, 0, surfaceLevel.length);
-            System.arraycopy(distance, 0, shownDistance, 0, distance.length);
             fillUpload();
             uploadTexture();
             originX = buildOriginX;
@@ -190,15 +215,7 @@ public final class ShoreDistanceField {
         return surface == LAND ? "land" : surface == UNKNOWN ? "unknown" : Integer.toString(surface);
     }
 
-    private static int waterSurface(ClientLevel level, int x, int z) {
-        int chunkX = x >> 4;
-        int chunkZ = z >> 4;
-
-        if (!level.hasChunk(chunkX, chunkZ)) {
-            return UNKNOWN;
-        }
-
-        LevelChunk chunk = level.getChunk(chunkX, chunkZ);
+    private static int waterSurface(ClientLevel level, LevelChunk chunk, int chunkX, int chunkZ, int x, int z) {
         LevelChunkSection[] sections = chunk.getSections();
         int minSection = level.getMinSection();
         int localX = x & 15;

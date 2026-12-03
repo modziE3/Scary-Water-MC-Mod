@@ -9,6 +9,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
+import net.modzyyy.scarywater.ClientConfig;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
@@ -29,6 +30,7 @@ public final class WaterBlockGrid {
     static final byte UNKNOWN = 3;
     static final byte SOLID_OPEN = 4;
     static final int WATER_BASE = 16;
+    static final int WATER_ABOVE_BIT = 64;
 
     private static final int REBUILD_DISTANCE_XZ = 6;
     private static final int REBUILD_DISTANCE_Y = 6;
@@ -61,12 +63,20 @@ public final class WaterBlockGrid {
         return hasData ? texture : 0;
     }
 
-    static void writeParams(Camera camera, float[] out) {
+    static void writeParams(Camera camera, float[] out, boolean enabled, ClientConfig.WaterThicknessMode mode) {
         Vec3 position = camera.getPosition();
         out[0] = (float) (originX - position.x);
         out[1] = (float) (originY - position.y);
         out[2] = (float) (originZ - position.z);
-        out[3] = hasData ? 1.0F : 0.0F;
+        if (!enabled || !hasData) {
+            out[3] = 0.0F;
+        } else {
+            out[3] = switch (mode) {
+                case OFF -> 1.0F;
+                case SIDES_ONLY -> 2.0F;
+                case FULL -> 3.0F;
+            };
+        }
     }
 
     static void update(Camera camera, @Nullable ClientLevel level) {
@@ -143,12 +153,14 @@ public final class WaterBlockGrid {
 
             LevelChunk chunk = level.getChunk(chunkX, chunkZ);
             LevelChunkSection[] sections = chunk.getSections();
+            boolean aboveIsWater = false;
 
-            for (int y = 0; y < SIZE_Y; y++) {
+            for (int y = SIZE_Y - 1; y >= 0; y--) {
                 int worldY = buildOriginY + y;
 
                 if (worldY < minY || worldY >= maxY) {
                     set(x, y, z, UNKNOWN);
+                    aboveIsWater = false;
                     continue;
                 }
 
@@ -156,6 +168,7 @@ public final class WaterBlockGrid {
 
                 if (index < 0 || index >= sections.length) {
                     set(x, y, z, UNKNOWN);
+                    aboveIsWater = false;
                     continue;
                 }
 
@@ -163,10 +176,17 @@ public final class WaterBlockGrid {
 
                 if (section.hasOnlyAir()) {
                     set(x, y, z, OPEN);
+                    aboveIsWater = false;
                     continue;
                 }
 
-                set(x, y, z, classify(section.getBlockState(worldX & 15, worldY & 15, worldZ & 15)));
+                byte value = classify(section.getBlockState(worldX & 15, worldY & 15, worldZ & 15));
+                boolean isWater = value >= WATER_BASE;
+                if (isWater && aboveIsWater) {
+                    value = (byte) (value | WATER_ABOVE_BIT);
+                }
+                set(x, y, z, value);
+                aboveIsWater = isWater;
             }
         }
     }

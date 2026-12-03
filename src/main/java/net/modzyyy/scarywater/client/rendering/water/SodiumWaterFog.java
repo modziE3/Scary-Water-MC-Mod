@@ -1,15 +1,18 @@
 package net.modzyyy.scarywater.client.rendering.water;
 
 import com.mojang.blaze3d.platform.GlStateManager;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.resources.ResourceLocation;
 import net.modzyyy.scarywater.ScaryWater;
 import org.jetbrains.annotations.Nullable;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.FloatBuffer;
 import java.nio.charset.StandardCharsets;
 
 public final class SodiumWaterFog {
@@ -20,6 +23,9 @@ public final class SodiumWaterFog {
     private static final int SCENE_COLOR_UNIT = 5;
     private static final int SHORE_FIELD_UNIT = 6;
     private static final int BLOCK_GRID_UNIT = 7;
+
+    private static final FloatBuffer invProjBuffer = BufferUtils.createFloatBuffer(16);
+    private static final Int2ObjectOpenHashMap<ProgramUniforms> UNIFORM_CACHE = new Int2ObjectOpenHashMap<>();
 
     private SodiumWaterFog() {
     }
@@ -35,6 +41,8 @@ public final class SodiumWaterFog {
         if (!path.equals(TERRAIN_SHADER + ".vsh") && !path.equals(TERRAIN_SHADER + ".fsh")) {
             return null;
         }
+
+        UNIFORM_CACHE.clear();
 
         String resource = "assets/" + ScaryWater.MODID + "/shaders/sodium/" + path.substring("blocks/".length());
 
@@ -58,7 +66,13 @@ public final class SodiumWaterFog {
             return;
         }
 
-        int modeLocation = GL20.glGetUniformLocation(program, "u_SWParams");
+        ProgramUniforms uniforms = UNIFORM_CACHE.get(program);
+        if (uniforms == null) {
+            uniforms = new ProgramUniforms(program);
+            UNIFORM_CACHE.put(program, uniforms);
+        }
+
+        int modeLocation = uniforms.params;
 
         if (WaterFogRenderer.isTracing()) {
             WaterFogRenderer.trace("sodium-pass[" + (WaterFogRenderer.isActive() ? "active" : "inactive")
@@ -92,29 +106,33 @@ public final class SodiumWaterFog {
 
         WaterFogRenderer.markDrawnWithSodiumShader();
 
-        setFloat(program, "u_SWTextureOpacity", WaterFogRenderer.textureOpacity);
-        setFloat(program, "u_SWDebug", WaterFogRenderer.debug);
-        setVec4(program, "u_SWFoamParams", WaterFogRenderer.foamParams);
-        setVec4(program, "u_SWShoreParams", WaterFogRenderer.shoreParams);
-        setVec4(program, "u_SWGridParams", WaterFogRenderer.gridParams);
-        setFloat(program, "u_SWTime", WaterFogRenderer.waveTime);
-        setVec3(program, "u_SWCameraMod", WaterFogRenderer.cameraWrapped);
-        setFloat(program, "u_SWDepthZeroToOne", WaterFogRenderer.depthZeroToOne);
-        setVec3(program, "u_SWShallowColour", WaterFogRenderer.shallowColour);
-        setVec3(program, "u_SWDeepColour", WaterFogRenderer.deepColour);
-        setVec4(program, "u_SWWaterStillUV", WaterFogRenderer.stillUV);
-        setVec4(program, "u_SWWaterFlowUV", WaterFogRenderer.flowUV);
-        setVec4(program, "u_SWWaterOverlayUV", WaterFogRenderer.overlayUV);
+        setFloat(uniforms.textureOpacity, WaterFogRenderer.textureOpacity);
+        setFloat(uniforms.debug, WaterFogRenderer.debug);
+        setVec4(uniforms.foamParams, WaterFogRenderer.foamParams);
+        setVec4(uniforms.shoreParams, WaterFogRenderer.shoreParams);
+        setVec4(uniforms.gridParams, WaterFogRenderer.gridParams);
+        setFloat(uniforms.time, WaterFogRenderer.waveTime);
+        setVec3(uniforms.cameraMod, WaterFogRenderer.cameraWrapped);
+        setFloat(uniforms.depthZeroToOne, WaterFogRenderer.depthZeroToOne);
+        setVec3(uniforms.shallowColour, WaterFogRenderer.shallowColour);
+        setVec3(uniforms.deepColour, WaterFogRenderer.deepColour);
+        setVec4(uniforms.waterStillUV, WaterFogRenderer.stillUV);
+        setVec4(uniforms.waterFlowUV, WaterFogRenderer.flowUV);
+        setVec4(uniforms.waterOverlayUV, WaterFogRenderer.overlayUV);
 
-        bindTexture(program, "u_SWSceneDepth", SCENE_DEPTH_UNIT, WaterFogRenderer.sceneDepthTexture());
-        bindTexture(program, "u_SWSceneColor", SCENE_COLOR_UNIT, WaterFogRenderer.sceneColorTexture());
-        bindTexture(program, "u_SWShoreField", SHORE_FIELD_UNIT, ShoreDistanceField.texture());
-        bindTexture(program, "u_SWGrid", BLOCK_GRID_UNIT, WaterBlockGrid.texture());
+        if (uniforms.invProjMat >= 0) {
+            invProjBuffer.clear();
+            WaterFogRenderer.invProjMat.get(invProjBuffer);
+            GL20.glUniformMatrix4fv(uniforms.invProjMat, false, invProjBuffer);
+        }
+
+        bindTexture(uniforms.sceneDepth, SCENE_DEPTH_UNIT, WaterFogRenderer.sceneDepthTexture());
+        bindTexture(uniforms.sceneColor, SCENE_COLOR_UNIT, WaterFogRenderer.sceneColorTexture());
+        bindTexture(uniforms.shoreField, SHORE_FIELD_UNIT, ShoreDistanceField.texture());
+        bindTexture(uniforms.grid, BLOCK_GRID_UNIT, WaterBlockGrid.texture());
     }
 
-    private static void bindTexture(int program, String name, int unit, int texture) {
-        int location = GL20.glGetUniformLocation(program, name);
-
+    private static void bindTexture(int location, int unit, int texture) {
         if (location < 0) {
             return;
         }
@@ -127,27 +145,65 @@ public final class SodiumWaterFog {
         GL20.glUniform1i(location, unit);
     }
 
-    private static void setFloat(int program, String name, float value) {
-        int location = GL20.glGetUniformLocation(program, name);
-
+    private static void setFloat(int location, float value) {
         if (location >= 0) {
             GL20.glUniform1f(location, value);
         }
     }
 
-    private static void setVec3(int program, String name, float[] value) {
-        int location = GL20.glGetUniformLocation(program, name);
-
+    private static void setVec3(int location, float[] value) {
         if (location >= 0) {
             GL20.glUniform3f(location, value[0], value[1], value[2]);
         }
     }
 
-    private static void setVec4(int program, String name, float[] value) {
-        int location = GL20.glGetUniformLocation(program, name);
-
+    private static void setVec4(int location, float[] value) {
         if (location >= 0) {
             GL20.glUniform4f(location, value[0], value[1], value[2], value[3]);
+        }
+    }
+
+    private static final class ProgramUniforms {
+        final int params;
+        final int textureOpacity;
+        final int debug;
+        final int foamParams;
+        final int shoreParams;
+        final int gridParams;
+        final int time;
+        final int cameraMod;
+        final int depthZeroToOne;
+        final int shallowColour;
+        final int deepColour;
+        final int waterStillUV;
+        final int waterFlowUV;
+        final int waterOverlayUV;
+        final int invProjMat;
+        final int sceneDepth;
+        final int sceneColor;
+        final int shoreField;
+        final int grid;
+
+        ProgramUniforms(int program) {
+            params = GL20.glGetUniformLocation(program, "u_SWParams");
+            textureOpacity = GL20.glGetUniformLocation(program, "u_SWTextureOpacity");
+            debug = GL20.glGetUniformLocation(program, "u_SWDebug");
+            foamParams = GL20.glGetUniformLocation(program, "u_SWFoamParams");
+            shoreParams = GL20.glGetUniformLocation(program, "u_SWShoreParams");
+            gridParams = GL20.glGetUniformLocation(program, "u_SWGridParams");
+            time = GL20.glGetUniformLocation(program, "u_SWTime");
+            cameraMod = GL20.glGetUniformLocation(program, "u_SWCameraMod");
+            depthZeroToOne = GL20.glGetUniformLocation(program, "u_SWDepthZeroToOne");
+            shallowColour = GL20.glGetUniformLocation(program, "u_SWShallowColour");
+            deepColour = GL20.glGetUniformLocation(program, "u_SWDeepColour");
+            waterStillUV = GL20.glGetUniformLocation(program, "u_SWWaterStillUV");
+            waterFlowUV = GL20.glGetUniformLocation(program, "u_SWWaterFlowUV");
+            waterOverlayUV = GL20.glGetUniformLocation(program, "u_SWWaterOverlayUV");
+            invProjMat = GL20.glGetUniformLocation(program, "u_SWInvProjMat");
+            sceneDepth = GL20.glGetUniformLocation(program, "u_SWSceneDepth");
+            sceneColor = GL20.glGetUniformLocation(program, "u_SWSceneColor");
+            shoreField = GL20.glGetUniformLocation(program, "u_SWShoreField");
+            grid = GL20.glGetUniformLocation(program, "u_SWGrid");
         }
     }
 }

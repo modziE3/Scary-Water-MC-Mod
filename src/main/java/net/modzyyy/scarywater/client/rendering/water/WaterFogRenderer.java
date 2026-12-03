@@ -19,6 +19,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
@@ -66,6 +67,7 @@ public final class WaterFogRenderer {
     static final float[] cameraWrapped = new float[3];
     static final float[] shoreParams = new float[4];
     static final float[] gridParams = new float[4];
+    static final Matrix4f invProjMat = new Matrix4f();
     private static final double CAMERA_WRAP = 1024.0;
     private static final double WAVES_PER_LOOP = 600.0;
 
@@ -110,7 +112,7 @@ public final class WaterFogRenderer {
 
         if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             DistantHorizonsCompat.update(!failed && shouldApply());
-            active = prepare(event.getCamera());
+            active = prepare(event.getCamera(), event.getProjectionMatrix());
 
             if (tracing) {
                 trace("after-scene-copy[" + describeDrawState() + "]");
@@ -225,7 +227,7 @@ public final class WaterFogRenderer {
         sodiumShaderMissingUniforms = false;
     }
 
-    private static boolean prepare(Camera camera) {
+    private static boolean prepare(Camera camera, Matrix4f projectionMatrix) {
         if (failed || !shouldApply()) {
             return false;
         }
@@ -244,6 +246,7 @@ public final class WaterFogRenderer {
             return false;
         }
 
+        invProjMat.set(projectionMatrix).invert();
         updateFrameState(camera, minecraft);
 
         ShaderInstance shader = WaterFogShader.get();
@@ -291,14 +294,25 @@ public final class WaterFogRenderer {
             seconds = (minecraft.level.getGameTime()
                     + minecraft.getTimer().getGameTimeDeltaPartialTick(false)) / 20.0;
         }
-        waveTime = (float) (seconds % (interval * WAVES_PER_LOOP));
+        double loop = interval * WAVES_PER_LOOP;
+        double wrapped = seconds % loop;
+        int maxFps = ClientConfig.WAVE_ANIMATION_FPS.get();
+        if (maxFps > 0) {
+            wrapped = Math.floor(wrapped * maxFps) / maxFps;
+        }
+        waveTime = (float) wrapped;
+
+        ClientConfig.WaterThicknessMode thicknessMode = ClientConfig.WATER_THICKNESS_MODE.get();
+        boolean needGrid = foamParams[0] > 0.0F || thicknessMode != ClientConfig.WaterThicknessMode.OFF;
 
         if (foamParams[0] > 0.0F) {
             ShoreDistanceField.update(camera, minecraft.level);
         }
-        WaterBlockGrid.update(camera, minecraft.level);
+        if (needGrid) {
+            WaterBlockGrid.update(camera, minecraft.level);
+        }
         ShoreDistanceField.writeParams(camera, shoreParams);
-        WaterBlockGrid.writeParams(camera, gridParams);
+        WaterBlockGrid.writeParams(camera, gridParams, needGrid, thicknessMode);
 
         var position = camera.getPosition();
         cameraWrapped[0] = (float) wrap(position.x);
@@ -384,6 +398,11 @@ public final class WaterFogRenderer {
         uniform = shader.getUniform("DeepColour");
         if (uniform != null) {
             uniform.set(deepColour[0], deepColour[1], deepColour[2]);
+        }
+
+        uniform = shader.getUniform("SWInvProjMat");
+        if (uniform != null) {
+            uniform.set(invProjMat);
         }
     }
 

@@ -23,6 +23,7 @@
   "scarywater.configuration.depthDarkening": "Fog Darkening With Depth",
 
   "scarywater.configuration.surfaceFogEnabled": "Enable Murky Water (From Above)",
+  "scarywater.configuration.waterThicknessMode": "3D Water Thickness Raymarch Mode",
   "scarywater.configuration.surfaceFogDensity": "Water Density (Murkiness)",
   "scarywater.configuration.shallowWaterColor": "Shallow Water Colour",
   "scarywater.configuration.deepWaterColor": "Deep Water Colour",
@@ -35,6 +36,7 @@
   "scarywater.configuration.shoreFoamReach": "Shore Foam Reach (blocks)",
   "scarywater.configuration.offshoreFoamAmount": "Offshore Foam Amount",
   "scarywater.configuration.waveInterval": "Seconds Between Waves",
+  "scarywater.configuration.waveAnimationFps": "Wave Animation FPS Limit (0 = Uncapped)",
   "scarywater.configuration.distantHorizonsOpaqueWater": "Opaque Distant Horizons Water",
   "scarywater.configuration.debugWaterFog": "Debug Murky Water",
   "scarywater.configuration.groundStaminaRegeneration": "Stamina Regeneration on the Bottom",

@@ -8,12 +8,12 @@ public class StaminaManager {
     private static final String STAMINA_KEY = "ScaryWaterStamina";
 
     public static double getMaxStamina(Player player) {
-        AttributeInstance attribute = player.getAttribute(ModAttributes.MAX_SWIM_STAMINA);
+        AttributeInstance attribute = ModAttributes.instance(player, ModAttributes.MAX_SWIM_STAMINA);
         return attribute != null ? Math.max(attribute.getValue(), 1.0) : Config.MAX_STAMINA.get();
     }
 
     static void syncBaseMaxStamina(Player player) {
-        AttributeInstance attribute = player.getAttribute(ModAttributes.MAX_SWIM_STAMINA);
+        AttributeInstance attribute = ModAttributes.instance(player, ModAttributes.MAX_SWIM_STAMINA);
         double configured = Config.MAX_STAMINA.get();
 
         if (attribute != null && attribute.getBaseValue() != configured) {

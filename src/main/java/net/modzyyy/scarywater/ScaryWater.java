@@ -19,6 +19,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -36,7 +37,7 @@ public class ScaryWater {
 
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    private static final String NETWORK_VERSION = "2";
+    private static final String NETWORK_VERSION = "3";
     private static final int GEAR_CHECK_TICKS = 10;
     private static final int RESEND_TICKS = 40;
 
@@ -46,6 +47,11 @@ public class ScaryWater {
             IEventBus modEventBus,
             ModContainer modContainer
     ) {
+        modContainer.registerConfig(
+                ModConfig.Type.STARTUP,
+                StartupConfig.SPEC
+        );
+
         NeoForge.EVENT_BUS.register(this);
 
         modEventBus.addListener(this::registerPayloads);
@@ -70,6 +76,8 @@ public class ScaryWater {
         boolean easierSwimming;
         boolean easierTreading;
 
+        final VanillaClientSupport.State vanilla = new VanillaClientSupport.State();
+
         double sentStamina = -1.0;
         double sentMax = -1.0;
         boolean sentSuspended;
@@ -80,20 +88,34 @@ public class ScaryWater {
     public void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
 
-        if (player.level().isClientSide()) {
+        if (player.level().isClientSide() || player instanceof FakePlayer) {
             return;
         }
 
         StaminaManager.syncBaseMaxStamina(player);
         PlayerState state = STATES.computeIfAbsent(player, p -> new PlayerState());
+        ServerPlayer serverPlayer = player instanceof ServerPlayer sp ? sp : null;
+        boolean modded = serverPlayer == null || hasScaryWater(serverPlayer);
+
+        if (!modded) {
+            VanillaClientSupport.trackMovement(serverPlayer, state.vanilla);
+        }
+
         boolean suspended = false;
 
         if (Config.STAMINA_ENABLED.getAsBoolean()) {
             suspended = updateStamina(player, state);
         }
 
-        if (player instanceof ServerPlayer serverPlayer) {
+        if (serverPlayer == null) {
+            return;
+        }
+
+        if (modded) {
             sendStamina(serverPlayer, state, suspended);
+        } else {
+            VanillaClientSupport.enforce(serverPlayer, state.vanilla, suspended);
+            VanillaClientSupport.display(serverPlayer, state.vanilla, suspended);
         }
     }
 
@@ -106,7 +128,7 @@ public class ScaryWater {
             state.easierTreading = StaminaGear.isWearing(player, StaminaGear.EASIER_TREADING);
         }
 
-        double regenMultiplier = player.getAttributeValue(ModAttributes.SWIM_STAMINA_REGEN);
+        double regenMultiplier = ModAttributes.value(player, ModAttributes.SWIM_STAMINA_REGEN, 1.0);
 
         if (!player.isInWater()) {
             StaminaManager.regenerate(player, Config.STAMINA_REGEN.get() / 20.0 * regenMultiplier);
@@ -163,7 +185,7 @@ public class ScaryWater {
 
         double oxygenBonus = Math.max(player.getAttributeValue(Attributes.OXYGEN_BONUS), 0.0);
         drain /= 1.0 + Config.RESPIRATION_DRAIN_REDUCTION.get() * oxygenBonus;
-        drain *= player.getAttributeValue(ModAttributes.SWIM_STAMINA_DRAIN);
+        drain *= ModAttributes.value(player, ModAttributes.SWIM_STAMINA_DRAIN, 1.0);
 
         StaminaManager.drain(player, drain / 20.0);
         return false;
@@ -198,10 +220,36 @@ public class ScaryWater {
         PacketDistributor.sendToPlayer(player, new StaminaPayload(stamina, max, suspended));
     }
 
+    static boolean hasScaryWater(ServerPlayer player) {
+        return player.connection != null && player.connection.hasChannel(StaminaPayload.TYPE);
+    }
+
     @SubscribeEvent
     public void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
+        if (event.getEntity() instanceof ServerPlayer player && hasScaryWater(player)) {
             PacketDistributor.sendToPlayer(player, ServerSettingsPayload.fromConfig());
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerClone(PlayerEvent.Clone event) {
+        if (event.getOriginal() instanceof ServerPlayer original) {
+            PlayerState state = STATES.remove(original);
+
+            if (state != null) {
+                VanillaClientSupport.forget(original, state.vanilla);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            PlayerState state = STATES.remove(player);
+
+            if (state != null) {
+                VanillaClientSupport.forget(player, state.vanilla);
+            }
         }
     }
 
@@ -213,12 +261,20 @@ public class ScaryWater {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
 
         if (server != null) {
-            server.execute(() -> PacketDistributor.sendToAllPlayers(ServerSettingsPayload.fromConfig()));
+            server.execute(() -> {
+                ServerSettingsPayload payload = ServerSettingsPayload.fromConfig();
+
+                for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                    if (hasScaryWater(player)) {
+                        PacketDistributor.sendToPlayer(player, payload);
+                    }
+                }
+            });
         }
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar(NETWORK_VERSION);
+        var registrar = event.registrar(NETWORK_VERSION).optional();
 
         registrar.playToServer(
                 PlayerInputPayload.TYPE,

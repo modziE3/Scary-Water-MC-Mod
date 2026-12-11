@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.effect.MobEffects;
 import net.modzyyy.scarywater.ClientStaminaManager;
-import net.modzyyy.scarywater.Config;
+import net.modzyyy.scarywater.ServerSettings;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LocalPlayer.class)
 public class LocalPlayerMixin {
     private boolean scarywater$isExhausted(LocalPlayer player) {
-        return Config.STAMINA_ENABLED.getAsBoolean()
+        return ServerSettings.staminaEnabled(true)
                 && !ClientStaminaManager.isSuspended()
                 && !player.hasEffect(MobEffects.CONDUIT_POWER)
                 && ClientStaminaManager.getStamina() <= 0.0;

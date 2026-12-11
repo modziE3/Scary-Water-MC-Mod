@@ -125,6 +125,31 @@ public class Config {
                     .comment("Boat speed on land and ice, relative to vanilla (1 = vanilla, so ice roads are unchanged).")
                     .defineInRange("boatLandSpeed", 1.0, 0.05, 4.0);
 
+    public enum StaminaBarStyle {
+        XP_BAR,
+        BOSS_BAR,
+        ACTION_BAR,
+        NONE
+    }
+
+    public static final ModConfigSpec.BooleanValue VANILLA_CLIENT_ENFORCEMENT =
+            BUILDER
+                    .comment(
+                            "For players who join without Scary Water installed: enforce low treading and exhaustion",
+                            "from the server, by briefly raising their gravity in water. Players with the mod installed",
+                            "are handled by their own client and aren't affected by this."
+                    )
+                    .define("vanillaClientEnforcement", true);
+
+    public static final ModConfigSpec.EnumValue<StaminaBarStyle> VANILLA_CLIENT_STAMINA_BAR =
+            BUILDER
+                    .comment(
+                            "How players who join without Scary Water installed see their swim stamina.",
+                            "XP_BAR shows it in the experience bar while it's in use (like the mod's own bar),",
+                            "BOSS_BAR shows a bar at the top of the screen, ACTION_BAR shows it above the hotbar."
+                    )
+                    .defineEnum("vanillaClientStaminaBar", StaminaBarStyle.XP_BAR);
+
     static final ModConfigSpec SPEC =
             BUILDER.build();
 }

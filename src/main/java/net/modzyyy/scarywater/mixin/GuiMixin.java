@@ -10,6 +10,7 @@ import net.minecraft.world.entity.player.Player;
 import net.modzyyy.scarywater.ClientConfig;
 import net.modzyyy.scarywater.ClientStaminaManager;
 import net.modzyyy.scarywater.Config;
+import net.modzyyy.scarywater.ServerSettings;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -67,7 +68,7 @@ public class GuiMixin {
             return false;
         }
 
-        if (!Config.STAMINA_ENABLED.getAsBoolean() || ClientStaminaManager.isSuspended()) {
+        if (!ServerSettings.staminaEnabled(true) || ClientStaminaManager.isSuspended()) {
             return false;
         }
 
